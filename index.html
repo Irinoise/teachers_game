@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>🎯 Игра: Управление показателями</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f5f7fa;
+      color: #333;
+      padding: 15px;
+      margin: 0;
+      line-height: 1.6;
+    }
+    h1 {
+      text-align: center;
+      color: #2c3e50;
+      font-size: 1.5em;
+      margin-bottom: 10px;
+    }
+    .subtitle {
+      text-align: center;
+      color: #7f8c8d;
+      font-size: 0.9em;
+      margin-bottom: 20px;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    .metrics {
+      margin: 20px 0;
+      text-align: center;
+    }
+    .metric {
+      padding: 12px;
+      margin: 10px 0;
+      background: #f0f5ff;
+      border-left: 5px solid #3498db;
+      border-radius: 8px;
+      font-size: 1.1em;
+    }
+    .total {
+      font-weight: bold;
+      font-size: 1.3em;
+      color: #2c3e50;
+      margin-top: 15px;
+      padding: 12px;
+      background: #e8f5e9;
+      border: 2px solid #27ae60;
+      border-radius: 8px;
+    }
+    .penalty {
+      font-weight: bold;
+      color: #e74c3c;
+      font-size: 1.2em;
+      margin: 15px 0;
+      padding: 10px;
+      background: #fadbd8;
+      border: 2px dashed #e74c3c;
+      border-radius: 8px;
+    }
+    input, button, select {
+      width: 100%;
+      padding: 12px;
+      margin: 10px 0;
+      font-size: 16px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      box-sizing: border-box;
+    }
+    button {
+      background-color: #3498db;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover {
+      background-color: #2980b9;
+    }
+    button.special {
+      background-color: #e74c3c;
+    }
+    button.lucky {
+      background-color: #27ae60;
+    }
+    button.end-game {
+      background-color: #8e44ad;
+      font-size: 1.1em;
+      font-weight: bold;
+      padding: 14px;
+    }
+    .message {
+      padding: 10px;
+      margin: 10px 0;
+      border-radius: 8px;
+      font-size: 0.95em;
+      text-align: center;
+    }
+    .error {
+      background-color: #fadbd8;
+      color: #c0392b;
+      border: 1px solid #e74c3c;
+    }
+    .success {
+      background-color: #d5f5e3;
+      color: #27ae60;
+      border: 1px solid #2ecc71;
+    }
+    .hidden {
+      display: none;
+    }
+    .section-title {
+      margin-top: 25px;
+      font-weight: 600;
+      color: #2c3e50;
+      border-bottom: 2px solid #eee;
+      padding-bottom: 5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎯 Игра: Управление показателями</h1>
+    <p class="subtitle">Начальные значения: 50 по каждому показателю (всего 200)</p>
+
+    <div class="metrics">
+      <div class="metric">NPS: <span id="nps">50</span></div>
+      <div class="metric">Качество: <span id="quality">50</span></div>
+      <div class="metric">Доходимость: <span id="reach">50</span></div>
+      <div class="metric">Удовлетворенность преподавателей: <span id="satisfaction">50</span></div>
+      <div class="total">Общий балл: <span id="total">200</span></div>
+      <div class="penalty">🔴 Штрафных карточек: <span id="penaltyCount">0</span></div>
+    </div>
+
+    <div class="section-title">Применить карточку</div>
+    <input type="text" id="cardId" placeholder="Введите номер карточки (1–8)" />
+    <button id="applyCard">Применить</button>
+
+    <div class="section-title">Капкан: -20 к показателю</div>
+    <select id="trapMetric">
+      <option value="nps">NPS</option>
+      <option value="quality">Качество</option>
+      <option value="reach">Доходимость</option>
+      <option value="satisfaction">Удовлетворенность преподавателей</option>
+    </select>
+    <button id="applyTrap" class="special">Применить Капкан</button>
+
+    <div class="section-title">Удача: +20 к показателю</div>
+    <select id="luckyMetric">
+      <option value="nps">NPS</option>
+      <option value="quality">Качество</option>
+      <option value="reach">Доходимость</option>
+      <option value="satisfaction">Удовлетворенность преподавателей</option>
+    </select>
+    <button id="applyLucky" class="lucky">Применить Удачу</button>
+
+    <div class="section-title">Завершение игры</div>
+    <button id="endGame" class="end-game">Закончить игру</button>
+
+    <div id="message" class="message hidden"></div>
+  </div>
+
+  <script>
+    // Начальные значения
+    let metrics = {
+      nps: 50,
+      quality: 50,
+      reach: 50,
+      satisfaction: 50,
+    };
+    let totalScore = 200;
+    let penaltyCount = 0;
+    let gameEnded = false;
+
+    // Данные из файла scores.xlsx (все 8 карточек)
+    const cardData = {
+      1: { nps: 0,   quality: -20, reach: 5,  satisfaction: 5   },
+      2: { nps: 10,  quality: 5,   reach: 0,  satisfaction: -10 },
+      3: { nps: 5,   quality: 5,   reach: 0,  satisfaction: -10 },
+      4: { nps: 10,  quality: 10,  reach: 5,  satisfaction: 5   },
+      5: { nps: 10,  quality: 10,  reach: -10, satisfaction: -40 },
+      6: { nps: 5,   quality: 15,  reach: 10, satisfaction: 0   },
+      7: { nps: -20, quality: 10,  reach: -10, satisfaction: 10  },
+      8: { nps: 10,  quality: 5,   reach: 30, satisfaction: 5   }
+    };
+
+    // Обновление UI
+    function updateUI() {
+      document.getElementById('nps').textContent = metrics.nps;
+      document.getElementById('quality').textContent = metrics.quality;
+      document.getElementById('reach').textContent = metrics.reach;
+      document.getElementById('satisfaction').textContent = metrics.satisfaction;
+      document.getElementById('total').textContent = totalScore;
+      document.getElementById('penaltyCount').textContent = penaltyCount;
+    }
+
+    // Проверка на падение показателя ≤ 0 (только при переходе из положительного в ноль/минус)
+    function checkPenaltyTrigger(oldMetrics, newMetrics) {
+      const keys = Object.keys(newMetrics);
+      keys.forEach(key => {
+        if (oldMetrics[key] > 0 && newMetrics[key] <= 0) {
+          penaltyCount++;
+        }
+      });
+    }
+
+    // Показ сообщения
+    function showMessage(text, type) {
+      const msgEl = document.getElementById('message');
+      msgEl.textContent = text;
+      msgEl.className = `message ${type}`;
+      setTimeout(() => {
+        msgEl.classList.add('hidden');
+      }, 5000);
+    }
+
+    // Применить карточку
+    document.getElementById('applyCard').addEventListener('click', function() {
+      if (gameEnded) return;
+
+      const cardId = document.getElementById('cardId').value.trim();
+      if (!cardId) {
+        showMessage('Введите номер карточки', 'error');
+        return;
+      }
+
+      if (!cardData[cardId]) {
+        showMessage('❌ Карточка не найдена', 'error');
+        return;
+      }
+
+      const oldMetrics = { ...metrics };
+      const card = cardData[cardId];
+      metrics.nps += card.nps;
+      metrics.quality += card.quality;
+      metrics.reach += card.reach;
+      metrics.satisfaction += card.satisfaction;
+
+      checkPenaltyTrigger(oldMetrics, metrics);
+
+      totalScore = Object.values(metrics).reduce((sum, val) => sum + val, 0);
+      showMessage(`✅ Применено: карта ${cardId}`, 'success');
+      updateUI();
+      document.getElementById('cardId').value = '';
+    });
+
+    // Капкан: -20
+    document.getElementById('applyTrap').addEventListener('click', function() {
+      if (gameEnded) return;
+
+      const metric = document.getElementById('trapMetric').value;
+      const oldMetrics = { ...metrics };
+      metrics[metric] -= 20;
+      checkPenaltyTrigger(oldMetrics, metrics);
+      totalScore = Object.values(metrics).reduce((sum, val) => sum + val, 0);
+      showMessage('🪤 Капкан: -20 к показателю', 'error');
+      updateUI();
+    });
+
+    // Удача: +20
+    document.getElementById('applyLucky').addEventListener('click', function() {
+      if (gameEnded) return;
+
+      const metric = document.getElementById('luckyMetric').value;
+      const oldMetrics = { ...metrics };
+      metrics[metric] += 20;
+      checkPenaltyTrigger(oldMetrics, metrics);
+      totalScore = Object.values(metrics).reduce((sum, val) => sum + val, 0);
+      showMessage('🍀 Удача: +20 к показателю', 'success');
+      updateUI();
+    });
+
+    // Закончить игру
+    document.getElementById('endGame').addEventListener('click', function() {
+      if (gameEnded) return;
+
+      const finalPenalty = penaltyCount * 50;
+      totalScore = totalScore - finalPenalty; // Может быть отрицательным
+      updateUI();
+      gameEnded = true;
+
+      showMessage(`🏁 Игра окончена! Штраф: ${finalPenalty} баллов за ${penaltyCount} красных карточек`, 'success');
+      document.getElementById('endGame').disabled = true;
+    });
+
+    // Инициализация
+    updateUI();
+  </script>
+</body>
+</html>
